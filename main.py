@@ -581,10 +581,11 @@ def mouse_wheel(event):
     if (count := event.get_count()) == 0:
         return
 
+    # Rechnet die Mausposition in Weltkoordinaten um – WICHTIG: noch mit dem
+    # alten Zoom, damit wir wissen, welcher Punkt im Baum unter der Maus liegt.
+    welt_x, welt_y = zu_welt(py5.mouse_x, py5.mouse_y)
     # Berechnet den neuen Zoom-Faktor und begrenzt ihn.
     zoom = max(0.01, min(8.0, zoom * (1.05 ** (1 if count > 0 else -1))))
-    # Rechnet die Mausposition in Weltkoordinaten um.
-    welt_x, welt_y = zu_welt(py5.mouse_x, py5.mouse_y)
     # Passt die Verschiebung an, damit der Zoom um die Maus herum passiert.
     verschiebung_x, verschiebung_y = py5.mouse_x - welt_x * zoom, py5.mouse_y - welt_y * zoom
 
