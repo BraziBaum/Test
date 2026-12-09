@@ -597,7 +597,9 @@ def key_pressed():
 # so wie man es von Karten-Apps kennt.
 def mouse_wheel(event):
     global zoom, verschiebung_x, verschiebung_y
-    # get_count() sagt, in welche Richtung gedreht wurde (+ oder -).
+    # get_count() sagt, in welche Richtung gedreht wurde:
+    #   negativ = Mausrad nach oben / auf dem Touchpad gegen aussen -> grösser
+    #   positiv = Mausrad nach unten / auf dem Touchpad gegen innen -> kleiner
     # Bei 0 ist nichts passiert. (":=" speichert den Wert und prüft ihn zugleich.)
     if (count := event.get_count()) == 0:
         return
@@ -607,7 +609,8 @@ def mouse_wheel(event):
     # vom Zoom abhängt. (Genau das war früher falsch.)
     welt_x, welt_y = zu_welt(py5.mouse_x, py5.mouse_y)
     # Schritt 2: Zoom pro Raste um 5 % ändern, aber innerhalb der Grenzen bleiben.
-    zoom = max(MIN_ZOOM, min(MAX_ZOOM, zoom * (1.05 ** (1 if count > 0 else -1))))
+    # Hoch -1 heisst "geteilt durch": 1.05 ** -1 = 1 / 1.05, also kleiner.
+    zoom = max(MIN_ZOOM, min(MAX_ZOOM, zoom * (1.05 ** (-1 if count > 0 else 1))))
     # Schritt 3: Verschiebung so setzen, dass dieselbe Stelle im Baum wieder
     # genau unter der Maus liegt. (Formel von zu_bildschirm() nach
     # verschiebung aufgelöst: verschiebung = bildschirm - welt * zoom)
