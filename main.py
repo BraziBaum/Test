@@ -378,8 +378,19 @@ def draw():
         zeichne_panel()
         return
 
-    # Steht die Maus auf einem Blatt? Wenn ja, die Punkte dieses Pfades als
-    # Menge (set) speichern - so geht "gehört Punkt X zum Pfad?" sehr schnell.
+    # Steht die Maus auf einem Blatt?
+    #   Nein -> hover_data = None
+    #   Ja   -> hover_data = (Plätze der Pfad-Punkte in knoten_liste, Blatt-Nummer)
+    # Beispiel (2 Optionen, 2 Stufen), Maus auf Punkt [5]:
+    #
+    #                [0]
+    #             /       \
+    #          [1]         [2]
+    #         /   \       /   \
+    #       [3]   [4]   [5]   [6]       -> hover_data = ([0, 2, 5], 2)
+    #
+    # Die Pfad-Punkte kommen in eine Menge (set): {0, 2, 5}. Damit geht die
+    # Frage "gehört Punkt X zum Pfad?" sehr schnell. Ohne Hover: leere Menge.
     hover_data = finde_pfad_unter_maus()
     pfad_set = set(hover_data[0]) if hover_data else set()
 
@@ -418,7 +429,11 @@ def zeichne_linien(pfad_set, hover_data):
             if (kx < -50 and ex < -50) or (kx > py5.width + 50 and ex > py5.width + 50):
                 continue
 
-            # Gehören beide Enden zum markierten Pfad, wird die Linie orange und dick.
+            # ist_highlight fragt jede Linie: "Gehörst du zum Pfad unter der Maus?"
+            # Ja, wenn beide Enden (Eltern und Kind) in pfad_set sind.
+            # Beispiel pfad_set = {0, 2, 5}: Linien [0]-[2] und [2]-[5] werden
+            # orange, [2]-[6] bleibt grün, weil [6] nicht zum Pfad gehört.
+            # (Ohne Hover ist pfad_set leer, dann ist keine Linie orange.)
             ist_highlight = hover_data is not None and (start_eltern + kind_index // aktuelle_optionen) in pfad_set and (start_kinder + kind_index) in pfad_set
             py5.stroke(*(FARBE_HIGHLIGHT if ist_highlight else FARBE_LINIE))
             # Die Dicke wächst mit dem Zoom, ist aber immer mindestens 0.5 Pixel.
