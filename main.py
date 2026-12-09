@@ -67,7 +67,7 @@ PANEL_HOEHE = 90
 
 # Ein Wahrheitswert (Boolean), der angibt, ob gerade mit der rechten Maustaste gezogen wird.
 ziehe_gerade = False
-# Ein Wahrheitswert (Boolean), der angibt, ob der Baum zu groß zum Zeichnen ist.
+# Ein Wahrheitswert (Boolean), der angibt, ob der Baum zu gross zum Zeichnen ist.
 ist_zu_gross = False
 # Die letzte X-Position der Maus beim Ziehen.
 letzte_maus_x = 0
@@ -124,7 +124,7 @@ def zeichne_kreis(x, y, radius, farbe, ist_highlight):
         py5.stroke(*FARBE_HIGHLIGHT)
         # Setzt die Liniendicke (mindestens 2 Pixel, skaliert mit dem Zoom).
         py5.stroke_weight(max(2, 4 * zoom))
-        # Zeichnet einen größeren Kreis als Rand um den Knoten.
+        # Zeichnet einen grösseren Kreis als Rand um den Knoten.
         py5.circle(x, y, radius * 2 + max(4, 8 * zoom))
 
 # --- 4. BAUM AUFBAUEN & LAYOUT ---
@@ -144,25 +144,25 @@ def baue_baum(stufen, optionen):
 
     # Prüft, ob die Gesamtzahl der Pfade das Limit überschreitet.
     if optionen ** stufen > MAX_PFADE:
-        # Setzt das Flag, dass der Baum zu groß ist.
+        # Setzt das Flag, dass der Baum zu gross ist.
         ist_zu_gross = True
         # Bricht die Funktion ab.
         return
     # Setzt das Flag zurück, falls der Baum wieder klein genug ist.
     ist_zu_gross = False
 
-    # Passt die Layout-Größen dynamisch an die Anzahl der Pfade an.
+    # Passt die Layout-Grössen dynamisch an die Anzahl der Pfade an.
     if optionen ** stufen > 10000:
-        # Sehr großer Baum: winzige Knoten, enge Abstände.
+        # Sehr grosser Baum: winzige Knoten, enge Abstände.
         knoten_radius, ebenen_hoehe, blatt_abstand = 2.0, 50.0, 3.5
     elif optionen ** stufen > 1000:
-        # Großer Baum: kleine Knoten, mittlere Abstände.
+        # Grosser Baum: kleine Knoten, mittlere Abstände.
         knoten_radius, ebenen_hoehe, blatt_abstand = 4.0, 80.0, 10.0
     elif optionen ** stufen > 100:
         # Mittlerer Baum: etwas kleinere Knoten.
         knoten_radius, ebenen_hoehe, blatt_abstand = 8.0, 120.0, 25.0
     else:
-        # Kleiner Baum: normale Größen.
+        # Kleiner Baum: normale Grössen.
         knoten_radius, ebenen_hoehe, blatt_abstand = 18.0, 150.0, 110.0
 
     # Leert die Listen für den neuen Baum.
@@ -221,7 +221,7 @@ def baum_einpassen():
 
 # Findet den Pfad (die Knoten-Indizes) unter der Maus.
 def finde_pfad_unter_maus():
-    # Wenn kein Baum da ist, die Maus im Panel ist oder der Baum zu groß ist, abbrechen.
+    # Wenn kein Baum da ist, die Maus im Panel ist oder der Baum zu gross ist, abbrechen.
     if not knoten_liste or ist_zu_gross or py5.mouse_y < PANEL_HOEHE:
         return None
 
@@ -274,7 +274,7 @@ def finde_pfad_unter_maus():
 
 # Wird einmal beim Start aufgerufen (Fenster erstellen, Baum bauen).
 def setup():
-    # Setzt die Fenstergröße auf 1000x780 Pixel.
+    # Setzt die Fenstergrösse auf 1000x780 Pixel.
     py5.size(1000, 780)
     # Aktiviert das Anti-Aliasing (glatte Kanten).
     py5.smooth()
@@ -285,16 +285,16 @@ def setup():
 def draw():
     # Füllt den Hintergrund mit der Salbeigrün-Farbe.
     py5.background(*FARBE_HINTERGRUND)
-    # Wenn der Baum zu groß ist, zeigen wir einen Text an.
+    # Wenn der Baum zu gross ist, zeigen wir einen Text an.
     if ist_zu_gross:
         # Setzt die Textfarbe auf Rot.
         py5.fill(180, 60, 60)
-        # Setzt die Textgröße auf 18.
+        # Setzt die Textgrösse auf 18.
         py5.text_size(18)
         # Zentriert den Text.
         py5.text_align(py5.CENTER, py5.CENTER)
         # Zeichnet die Fehlermeldung.
-        py5.text("Baum zu groß!\nMaximal 100.000 Pfade.", py5.width/2, py5.height/2)
+        py5.text("Baum zu gross!\nMaximal 100.000 Pfade.", py5.width/2, py5.height/2)
         # Zeichnet das Panel.
         zeichne_panel()
         # Bricht die Funktion ab.
@@ -321,7 +321,7 @@ def draw():
 def zeichne_linien(pfad_set, hover_data):
     # Schaltet die Füllung aus.
     py5.no_fill()
-    # Schleife durch alle Ebenen (außer der letzten).
+    # Schleife durch alle Ebenen (ausser der letzten).
     for ebene in range(aktuelle_stufen):
         # Speichert den Start-Index der Eltern-Ebene.
         start_eltern = ebenen_start[ebene]
@@ -340,7 +340,7 @@ def zeichne_linien(pfad_set, hover_data):
             # Rechnet die Eltern-Position in Bildschirmkoordinaten um.
             ex, ey = zu_bildschirm(eltern["x"], eltern["y"])
 
-            # Culling: Wenn die Linie außerhalb des Bildschirms ist, überspringen.
+            # Culling: Wenn die Linie ausserhalb des Bildschirms ist, überspringen.
             if (kx < -50 and ex < -50) or (kx > py5.width + 50 and ex > py5.width + 50):
                 continue
 
@@ -359,7 +359,7 @@ def zeichne_knoten(pfad_set):
     for i, knoten in enumerate(knoten_liste):
         # Rechnet die Knoten-Position in Bildschirmkoordinaten um.
         x, y = zu_bildschirm(knoten["x"], knoten["y"])
-        # Culling: Überspringen, wenn außerhalb des Bildschirms.
+        # Culling: Überspringen, wenn ausserhalb des Bildschirms.
         if -50 < x < py5.width + 50 and PANEL_HOEHE - 50 < y < py5.height + 50:
             # Ruft die Hilfsfunktion zum Zeichnen des Kreises auf.
             zeichne_kreis(x, y, max(knoten_radius * zoom, 1.5), knoten_farbe(knoten), i in pfad_set)
@@ -387,7 +387,7 @@ def zeichne_panel():
         py5.no_stroke()
         # Setzt die Textfarbe.
         py5.fill(*FARBE_TEXT)
-        # Setzt die Textgröße.
+        # Setzt die Textgrösse.
         py5.text_size(13)
         # Richtet den Text links aus.
         py5.text_align(py5.LEFT, py5.CENTER)
@@ -399,7 +399,7 @@ def zeichne_panel():
         py5.stroke(*(FARBE_TEXT if feld["aktiv"] else FARBE_LINIE))
         # Setzt die Liniendicke (dicker bei aktiv).
         py5.stroke_weight(2 if feld["aktiv"] else 1)
-        # Setzt die Füllfarbe auf Weiß.
+        # Setzt die Füllfarbe auf Weiss.
         py5.fill(245)
         # Zeichnet die Box.
         py5.rect(box_x, feld["y"], 40, 28, 6)
@@ -410,7 +410,7 @@ def zeichne_panel():
         # Zeichnet den Text (den Wert) in die Box.
         py5.text(feld["text"], box_x + 8, feld["y"] + 14)
 
-    # Button-Position und -Größe definieren.
+    # Button-Position und -Grösse definieren.
     button_x, button_y, button_breite, button_hoehe = 420, 20, 130, 30
     # Prüft, ob die Maus über dem Button ist.
     maus_drauf = button_x < py5.mouse_x < button_x + button_breite and button_y < py5.mouse_y < button_y + button_hoehe
@@ -418,9 +418,9 @@ def zeichne_panel():
     py5.fill(*(130, 160, 140) if maus_drauf else (150, 180, 160))
     # Zeichnet den Button.
     py5.rect(button_x, button_y, button_breite, button_hoehe, 6)
-    # Setzt die Textfarbe auf Weiß.
+    # Setzt die Textfarbe auf Weiss.
     py5.fill(255)
-    # Setzt die Textgröße.
+    # Setzt die Textgrösse.
     py5.text_size(13)
     # Zentriert den Text.
     py5.text_align(py5.CENTER, py5.CENTER)
@@ -431,8 +431,8 @@ def zeichne_panel():
     py5.fill(*FARBE_TEXT)
     # Richtet den Text links aus.
     py5.text_align(py5.LEFT, py5.CENTER)
-    # Berechnet die Anzahl der Pfade (oder "Zu groß").
-    anzahl = aktuelle_optionen ** aktuelle_stufen if not ist_zu_gross else "Zu groß"
+    # Berechnet die Anzahl der Pfade (oder "Zu gross").
+    anzahl = aktuelle_optionen ** aktuelle_stufen if not ist_zu_gross else "Zu gross"
     # Zeichnet den Info-Text.
     py5.text("Pfade: " + str(anzahl), 420, PANEL_HOEHE / 2 + 18)
 
@@ -466,9 +466,9 @@ def zeichne_tooltip(blatt_index):
     # Berechnet die Y-Position der Box (immer in der Nähe der Maus).
     y = max(py5.mouse_y - 100, PANEL_HOEHE + 10)
 
-    # Zeichnet den weißen Hintergrund der Box.
+    # Zeichnet den weissen Hintergrund der Box.
     py5.no_stroke()
-    # Setzt die Füllfarbe auf Weiß (mit leichter Transparenz).
+    # Setzt die Füllfarbe auf Weiss (mit leichter Transparenz).
     py5.fill(255, 255, 255, 245)
     # Zeichnet das Rechteck.
     py5.rect(x, y, breite, 90, 8)
@@ -589,9 +589,9 @@ def mouse_wheel(event):
     # Passt die Verschiebung an, damit der Zoom um die Maus herum passiert.
     verschiebung_x, verschiebung_y = py5.mouse_x - welt_x * zoom, py5.mouse_y - welt_y * zoom
 
-# Wird aufgerufen, wenn das Fenster in der Größe verändert wird.
+# Wird aufgerufen, wenn das Fenster in der Grösse verändert wird.
 def window_resized():
-    # Passt den Baum an die neue Fenstergröße an.
+    # Passt den Baum an die neue Fenstergrösse an.
     baum_einpassen()
 
 # Startet das Programm.
