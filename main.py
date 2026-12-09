@@ -1,627 +1,621 @@
 # ==============================================================================
-# BAUMDIAGRAMM GENERATOR (Ausführlich kommentiert)
+# BAUMDIAGRAMM-GENERATOR
+# ==============================================================================
+#
+# WAS DAS PROGRAMM MACHT
+#   Es zeichnet das Baumdiagramm eines mehrstufigen Zufallsexperiments,
+#   z.B. "3-mal eine Münze werfen" (3 Stufen, 2 Optionen pro Stufe).
+#   - Oben gibt man die Anzahl Stufen und Optionen ein (Enter = übernehmen).
+#   - Fährt man mit der Maus über einen Endpunkt (ein "Blatt"), wird der
+#     ganze Pfad orange markiert und die Wahrscheinlichkeit wird berechnet
+#     (1. Pfadregel: Wahrscheinlichkeiten entlang des Pfades multiplizieren).
+#   - Mausrad = zoomen, rechte Maustaste gedrückt halten = verschieben,
+#     Button "Fit to Window" = ganzen Baum wieder einpassen, ESC = beenden.
+#
+# WIE PY5 FUNKTIONIERT (wichtig zum Verständnis des Aufbaus)
+#   py5 ist eine Zeichen-Bibliothek. Wir schreiben nur Funktionen mit
+#   festen Namen, und py5 ruft sie zur richtigen Zeit selbst auf:
+#     settings()      -> einmal, bevor das Fenster aufgeht (Vollbild usw.)
+#     setup()         -> einmal, sobald das Fenster offen ist
+#     draw()          -> immer wieder, ca. 60-mal pro Sekunde (zeichnet neu)
+#     mouse_pressed(), key_pressed(), mouse_wheel() ...
+#                     -> bei Maus- oder Tastatur-Ereignissen
+#   Gestartet wird alles mit py5.run_sketch() ganz unten in der Datei.
+#
+# DIE DREI WICHTIGSTEN IDEEN
+#   1) Alle Punkte des Baumes liegen in EINER Liste, Ebene für Ebene.
+#      Beispiel mit 2 Optionen und 2 Stufen (7 Punkte):
+#
+#                    [0]              Ebene 0: 1 Punkt   (Start)
+#                 /       \
+#              [1]         [2]        Ebene 1: 2 Punkte
+#             /   \       /   \
+#           [3]   [4]   [5]   [6]     Ebene 2: 4 Punkte  (die Blätter)
+#
+#      Auf Ebene e gibt es optionen^e Punkte. Der Elternpunkt von Punkt Nr. i
+#      einer Ebene ist Punkt Nr. i // optionen der Ebene darüber.
+#
+#   2) "Welt" und "Bildschirm" sind zwei verschiedene Koordinatensysteme.
+#      Der Baum wird einmal in festen Welt-Koordinaten aufgebaut. Beim
+#      Zeichnen wird jeder Punkt mit "zoom" und "verschiebung" auf den
+#      Bildschirm umgerechnet. So muss man fürs Zoomen und Verschieben
+#      nur zwei Zahlen ändern, nicht den ganzen Baum.
+#
+#   3) Aus der Nummer eines Blattes kann man den Pfad zurückrechnen,
+#      indem man die Nummer im Zahlensystem zur Basis "optionen" schreibt.
+#      Beispiel mit 2 Optionen und 3 Stufen: Blatt Nr. 5 = 101 im
+#      Zweiersystem -> Pfad: Option 2, Option 1, Option 2.
 # ==============================================================================
 
-# Importiert die py5-Bibliothek, die für das Zeichnen und die Fenster benötigt wird.
+# Die Bibliothek py5 öffnet das Fenster und stellt die Zeichenbefehle bereit
+# (z.B. py5.circle für Kreise, py5.line für Linien, py5.text für Text).
 import py5
 
-# --- 1. EINSTELLUNGEN UND KONSTANTEN ---
+# ------------------------------------------------------------------------------
+# 1. EINSTELLUNGEN (Konstanten)
+#    Namen in GROSSBUCHSTABEN sind feste Werte, die sich nie ändern.
+# ------------------------------------------------------------------------------
 
-# Maximale Anzahl an Stufen (Ebenen), die erlaubt ist.
+# Grenzen für die Eingabefelder.
 MAX_STUFEN = 10
-# Maximale Anzahl an Optionen (Ästen pro Knoten), die erlaubt ist.
 MAX_OPTIONEN = 5
-# Maximale Anzahl an Pfaden, um den Computer vor Überlastung zu schützen (100.000).
+# Schutz vor zu grossen Bäumen: Ab mehr als 100'000 Pfaden wird nicht mehr
+# gezeichnet, weil das Programm sonst sehr langsam würde.
+# (Zum Vergleich: 5 Optionen und 10 Stufen wären 5^10 = 9'765'625 Pfade.)
 MAX_PFADE = 100000
 
-# Die Hintergrundfarbe (ein helles Salbeigrün) als RGB-Tupel (Rot, Grün, Blau).
-FARBE_HINTERGRUND = (222, 233, 221)
-# Die Farbe für das obere Menü-Panel (ein etwas dunkleres Salbeigrün).
-FARBE_PANEL = (204, 219, 204)
-# Die Farbe für den Text (ein dunkles Salbeigrün, fast schwarz).
-FARBE_TEXT = (46, 64, 54)
-# Die Farbe für die Verbindungslinien im Baum (ein mittleres Salbeigrün).
-FARBE_LINIE = (120, 150, 130)
-# Die Farbe für Hervorhebungen (ein kräftiges Orange).
-FARBE_HIGHLIGHT = (255, 140, 60)
+# Farben werden als (Rot, Grün, Blau) angegeben, jeder Wert von 0 bis 255.
+FARBE_HINTERGRUND = (222, 233, 221)   # helles Salbeigrün
+FARBE_PANEL = (204, 219, 204)         # etwas dunkler, für die Leiste oben
+FARBE_TEXT = (46, 64, 54)             # fast schwarz
+FARBE_LINIE = (120, 150, 130)         # Linien zwischen den Punkten
+FARBE_HIGHLIGHT = (255, 140, 60)      # Orange für den markierten Pfad
 
-# Eine Liste mit 5 unterschiedlichen Farben für die Optionen (Knoten).
+# Jede Option bekommt eine eigene Farbe: Option 1 grün, Option 2 rot usw.
 FARBEN_OPTIONEN = [
-    (63, 114, 91),   # Ein dunkles Grün.
-    (198, 93, 82),   # Ein Terrakotta-Rot.
-    (214, 168, 74),  # Ein Senfgelb.
-    (74, 124, 168),  # Ein Staubblau.
-    (150, 108, 158)  # Ein gedämpftes Lila.
+    (63, 114, 91),   # Option 1: dunkles Grün
+    (198, 93, 82),   # Option 2: Terrakotta-Rot
+    (214, 168, 74),  # Option 3: Senfgelb
+    (74, 124, 168),  # Option 4: Blau
+    (150, 108, 158)  # Option 5: Lila
 ]
 
-# --- 2. GLOBALE ZUSTANDS-VARIABLEN ---
-# Diese Variablen speichern den aktuellen Zustand des Programms und werden in
-# verschiedenen Funktionen gelesen oder verändert.
+# ------------------------------------------------------------------------------
+# 2. ZUSTAND DES PROGRAMMS (globale Variablen)
+#    Diese Werte ändern sich während das Programm läuft. Sie stehen ausserhalb
+#    der Funktionen, damit alle Funktionen sie lesen können.
+#    Wer sie ÄNDERN will, muss in der Funktion "global name" schreiben.
+# ------------------------------------------------------------------------------
 
-# Eine Liste, die alle Knoten (Punkte) des Baums als Dictionaries speichert.
-# Jeder Knoten hat die Schlüssel: "ebene", "index", "x" und "y".
+# Alle Punkte des Baumes, Ebene für Ebene hintereinander (siehe Idee 1 oben).
+# Jeder Punkt ist ein Dictionary, z.B. {"ebene": 1, "index": 0, "x": 55.0, "y": 150.0}
+#   "ebene" = auf welcher Stufe der Punkt liegt (0 = Start)
+#   "index" = die wievielte Position auf dieser Ebene (von links gezählt, ab 0)
+#   "x", "y" = Position in Welt-Koordinaten
 knoten_liste = []
-# Eine Liste, die speichert, an welchem Index in der knoten_liste eine neue Ebene beginnt.
+# An welcher Stelle der knoten_liste jede Ebene beginnt.
+# Im Beispiel oben: [0, 1, 3] -> Ebene 0 ab Platz 0, Ebene 1 ab Platz 1, Ebene 2 ab Platz 3.
 ebenen_start = []
-# Die aktuell eingestellte Anzahl an Stufen (Ebenen) im Baum.
+# Die aktuell eingestellten Werte aus den Eingabefeldern.
 aktuelle_stufen = 3
-# Die aktuell eingestellte Anzahl an Optionen (Ästen) pro Knoten.
 aktuelle_optionen = 2
 
-# Die aktuelle Zoomstufe der Kamera (1.0 bedeutet 100%).
-zoom = 1.0
-# Die horizontale Verschiebung der Kamera in Pixeln.
-verschiebung_x = 0.0
-# Die vertikale Verschiebung der Kamera in Pixeln.
-verschiebung_y = 0.0
+# "Kamera": So wird von Welt- auf Bildschirm-Koordinaten umgerechnet (Idee 2).
+#   bildschirm = welt * zoom + verschiebung
+zoom = 1.0              # 1.0 = Originalgrösse, 0.5 = halb so gross, 2.0 = doppelt
+verschiebung_x = 0.0    # um wie viele Pixel der Baum nach rechts verschoben ist
+verschiebung_y = 0.0    # um wie viele Pixel der Baum nach unten verschoben ist
 
-# Der Radius der Knoten (Punkte) im Baum (wird dynamisch angepasst).
-knoten_radius = 18.0
-# Der vertikale Abstand zwischen den Ebenen (wird dynamisch angepasst).
-ebenen_hoehe = 150.0
-# Der horizontale Abstand zwischen den Blättern (wird dynamisch angepasst).
-blatt_abstand = 110.0
+# Grössen des Baumes in Welt-Koordinaten. Sie werden in baue_baum() je nach
+# Baumgrösse neu gesetzt (grosser Baum -> kleinere Punkte, engere Abstände).
+knoten_radius = 18.0    # Radius eines Punktes
+ebenen_hoehe = 150.0    # senkrechter Abstand von einer Ebene zur nächsten
+blatt_abstand = 110.0   # waagrechter Abstand zwischen zwei Blättern (unterste Ebene)
 
-# Die Höhe des oberen Menü-Panels in Pixeln.
-PANEL_HOEHE = 90
-# Rand in Pixeln, der beim Einpassen rund um den Baum frei bleibt.
-RAND = 20
-# Kleinster erlaubter Zoom. Muss sehr klein sein, damit auch riesige Bäume
-# (z.B. 3 Optionen x 10 Stufen = 59'049 Pfade) ganz ins Fenster passen.
+# Masse auf dem Bildschirm (in Pixeln).
+PANEL_HOEHE = 90        # Höhe der Leiste oben mit den Eingabefeldern
+RAND = 20               # freier Rand rund um den Baum beim Einpassen
+# Grenzen für den Zoom. MIN_ZOOM muss sehr klein sein, damit auch riesige Bäume
+# (z.B. 3 Optionen x 10 Stufen = 59'049 Pfade) ganz auf den Bildschirm passen.
 MIN_ZOOM = 0.0001
-# Grösster erlaubter Zoom beim Hineinzoomen mit dem Mausrad.
 MAX_ZOOM = 8.0
 
-# Ein Wahrheitswert (Boolean), der angibt, ob gerade mit der rechten Maustaste gezogen wird.
-ziehe_gerade = False
-# Ein Wahrheitswert (Boolean), der angibt, ob der Baum zu gross zum Zeichnen ist.
-ist_zu_gross = False
-# Die letzte X-Position der Maus beim Ziehen.
-letzte_maus_x = 0
-# Die letzte Y-Position der Maus beim Ziehen.
+# Merker für die Maus und für zu grosse Bäume.
+ziehe_gerade = False    # True, solange die rechte Maustaste gedrückt ist
+ist_zu_gross = False    # True, wenn der Baum mehr als MAX_PFADE Pfade hätte
+letzte_maus_x = 0       # wo die Maus beim letzten Bild war (fürs Verschieben)
 letzte_maus_y = 0
 
-# Ein Dictionary, das alle Infos für das Eingabefeld "Stufen" speichert.
+# Die zwei Eingabefelder oben links. "text" ist der eingetippte Wert,
+# "aktiv" ist True, wenn das Feld angeklickt wurde und Tasten annimmt.
 feld_stufen = {"x": 20, "y": 20, "text": "3", "label": "Stufen (1-10):", "aktiv": False}
-# Ein Dictionary, das alle Infos für das Eingabefeld "Optionen" speichert.
 feld_optionen = {"x": 20, "y": 55, "text": "2", "label": "Optionen (1-5):", "aktiv": False}
 
-# --- 3. HILFSFUNKTIONEN ---
+# ------------------------------------------------------------------------------
+# 3. HILFSFUNKTIONEN
+# ------------------------------------------------------------------------------
 
-# Rechnet eine Koordinate aus der "Welt" (dem Baum) in Bildschirm-Pixel um.
+# Welt -> Bildschirm: Wo auf dem Bildschirm muss ein Punkt des Baumes
+# gezeichnet werden? Erst vergrössern/verkleinern (mal zoom), dann verschieben.
 def zu_bildschirm(welt_x, welt_y):
-    # Berechnet die X-Position auf dem Bildschirm.
     bildschirm_x = welt_x * zoom + verschiebung_x
-    # Berechnet die Y-Position auf dem Bildschirm.
     bildschirm_y = welt_y * zoom + verschiebung_y
-    # Gibt beide Werte als Tupel zurück.
     return bildschirm_x, bildschirm_y
 
-# Rechnet eine Bildschirm-Koordinate zurück in die "Welt" (für Mausklicks).
+# Bildschirm -> Welt: Genau die umgekehrte Rechnung.
+# Brauchen wir für die Maus: "Auf welche Stelle im Baum zeigt die Maus gerade?"
 def zu_welt(bildschirm_x, bildschirm_y):
-    # Berechnet die X-Position in der Welt.
     welt_x = (bildschirm_x - verschiebung_x) / zoom
-    # Berechnet die Y-Position in der Welt.
     welt_y = (bildschirm_y - verschiebung_y) / zoom
-    # Gibt beide Werte als Tupel zurück.
     return welt_x, welt_y
 
-# Bestimmt die Farbe eines Knotens basierend auf seiner Position im Baum.
+# Welche Farbe hat ein Punkt?
+# Der Startpunkt ist dunkel. Alle anderen bekommen die Farbe ihrer Option.
+# Der Rest der Division (%) sagt, welche Option es ist: Bei 2 Optionen sind
+# die Positionen 0, 2, 4, ... immer Option 1 und 1, 3, 5, ... immer Option 2.
 def knoten_farbe(knoten):
-    # Wenn der Knoten auf Ebene 0 (die Wurzel) liegt, ist er dunkel.
     if knoten["ebene"] == 0:
-        # Gibt die dunkle Textfarbe zurück.
         return FARBE_TEXT
-    # Ansonsten wählt es eine Farbe aus der Palette basierend auf dem Index.
     return FARBEN_OPTIONEN[knoten["index"] % aktuelle_optionen]
 
-# Zeichnet einen Kreis (Knoten) inklusive eines optionalen Highlight-Rings.
+# Zeichnet einen Punkt als gefüllten Kreis.
+# Gehört der Punkt zum markierten Pfad, kommt ein oranger Ring darum herum.
 def zeichne_kreis(x, y, radius, farbe, ist_highlight):
-    # Schaltet die Linienzeichnung aus.
+    # Gefüllter Kreis ohne Rand. py5.circle braucht den Durchmesser (= 2 x Radius).
     py5.no_stroke()
-    # Setzt die Füllfarbe auf die übergebene Farbe.
     py5.fill(*farbe)
-    # Zeichnet den Kreis an der Position (x, y) mit dem doppelten Radius (Durchmesser).
     py5.circle(x, y, radius * 2)
-    # Wenn der Knoten hervorgehoben werden soll...
     if ist_highlight:
-        # Schaltet die Füllung aus, damit nur der Rand gezeichnet wird.
+        # Nur ein Ring: keine Füllung, dafür ein dicker oranger Rand,
+        # etwas grösser als der Punkt selbst.
         py5.no_fill()
-        # Setzt die Randfarbe auf Orange.
         py5.stroke(*FARBE_HIGHLIGHT)
-        # Setzt die Liniendicke (mindestens 2 Pixel, skaliert mit dem Zoom).
         py5.stroke_weight(max(2, 4 * zoom))
-        # Zeichnet einen grösseren Kreis als Rand um den Knoten.
         py5.circle(x, y, radius * 2 + max(4, 8 * zoom))
 
-# --- 4. BAUM AUFBAUEN & LAYOUT ---
+# ------------------------------------------------------------------------------
+# 4. BAUM AUFBAUEN UND INS FENSTER EINPASSEN
+# ------------------------------------------------------------------------------
 
-# Baut den Baum basierend auf der Anzahl der Stufen und Optionen auf.
+# Berechnet für alle Punkte des Baumes ihre Position (in Welt-Koordinaten)
+# und speichert sie in der knoten_liste.
+#
+# Vorgehen:
+#   - Die Blätter (unterste Ebene) stehen in gleichmässigen Abständen
+#     nebeneinander. Daraus ergibt sich die Gesamtbreite des Baumes.
+#   - Jede Ebene darüber wird über dieselbe Breite verteilt, nur mit
+#     weniger Punkten und darum grösseren Abständen.
+#   - Die y-Position ist einfach Ebene x Ebenenhöhe (Ebene 0 ganz oben).
 def baue_baum(stufen, optionen):
-    # Macht die globalen Variablen änderbar.
+    # Diese globalen Variablen werden hier neu gesetzt.
     global knoten_liste, ebenen_start, aktuelle_stufen, aktuelle_optionen, ist_zu_gross
     global knoten_radius, ebenen_hoehe, blatt_abstand
 
-    # Begrenzt die eingegebenen Werte auf das erlaubte Minimum und Maximum.
+    # Eingaben ausserhalb der Grenzen werden auf den nächsten erlaubten Wert
+    # gesetzt. Beispiel: 15 Stufen -> 10 Stufen, 0 Optionen -> 1 Option.
     stufen = max(1, min(MAX_STUFEN, stufen))
-    # Begrenzt die eingegebenen Werte auf das erlaubte Minimum und Maximum.
     optionen = max(1, min(MAX_OPTIONEN, optionen))
-    # Speichert die neuen (begrenzten) Werte global.
     aktuelle_stufen, aktuelle_optionen = stufen, optionen
 
-    # Prüft, ob die Gesamtzahl der Pfade das Limit überschreitet.
+    # Anzahl Pfade = optionen hoch stufen (z.B. 2 Optionen, 3 Stufen: 2^3 = 8).
+    # Ist das zu viel, bauen wir den Baum gar nicht erst auf.
     if optionen ** stufen > MAX_PFADE:
-        # Setzt das Flag, dass der Baum zu gross ist.
         ist_zu_gross = True
-        # Bricht die Funktion ab.
         return
-    # Setzt das Flag zurück, falls der Baum wieder klein genug ist.
     ist_zu_gross = False
 
-    # Passt die Layout-Grössen dynamisch an die Anzahl der Pfade an.
+    # Je mehr Pfade, desto kleiner die Punkte und Abstände.
+    # Sonst würde der Baum riesig und man müsste extrem weit herauszoomen.
     if optionen ** stufen > 10000:
-        # Sehr grosser Baum: winzige Knoten, enge Abstände.
-        knoten_radius, ebenen_hoehe, blatt_abstand = 2.0, 50.0, 3.5
+        knoten_radius, ebenen_hoehe, blatt_abstand = 2.0, 50.0, 3.5      # sehr gross
     elif optionen ** stufen > 1000:
-        # Grosser Baum: kleine Knoten, mittlere Abstände.
-        knoten_radius, ebenen_hoehe, blatt_abstand = 4.0, 80.0, 10.0
+        knoten_radius, ebenen_hoehe, blatt_abstand = 4.0, 80.0, 10.0     # gross
     elif optionen ** stufen > 100:
-        # Mittlerer Baum: etwas kleinere Knoten.
-        knoten_radius, ebenen_hoehe, blatt_abstand = 8.0, 120.0, 25.0
+        knoten_radius, ebenen_hoehe, blatt_abstand = 8.0, 120.0, 25.0    # mittel
     else:
-        # Kleiner Baum: normale Grössen.
-        knoten_radius, ebenen_hoehe, blatt_abstand = 18.0, 150.0, 110.0
+        knoten_radius, ebenen_hoehe, blatt_abstand = 18.0, 150.0, 110.0  # klein
 
-    # Passt den Abstand zwischen den Ebenen an die Form des Bildschirms an.
-    # Ohne das wäre ein Baum mit vielen Pfaden sehr breit, aber flach, und
-    # würde nach dem Einpassen nur einen schmalen Streifen des Bildschirms füllen.
-    # Breite des Baumes in der Welt (von ganz links bis ganz rechts).
+    # Den Baum an die Form des Bildschirms anpassen.
+    # Problem: Ein Baum mit vielen Pfaden ist sehr breit, aber nur wenige Ebenen
+    # hoch. Eingepasst wäre er nur ein flacher Streifen in der Mitte.
+    # Lösung: Wir machen die Ebenen so hoch, dass das Verhältnis Breite zu Höhe
+    # beim Baum gleich ist wie beim Bildschirm. Dann füllt er alles aus.
     baum_breite = (optionen ** stufen - 1) * blatt_abstand
-    # Verfügbare Fläche auf dem Bildschirm (ohne Panel und Rand).
     platz_breite = py5.width - 2 * RAND
     platz_hoehe = py5.height - PANEL_HOEHE - 2 * RAND
-    # Nur sinnvoll, wenn der Baum eine Breite hat (also mehr als ein Pfad).
+    # Hat der Baum nur einen Pfad, ist er 0 breit - dann gibt es nichts anzupassen.
     if baum_breite > 0 and platz_breite > 0:
-        # Ebenenhöhe, bei der der Baum genau die Form des Bildschirms hat.
+        # Dreisatz: Wie hoch muss der Baum sein, damit er die Form des Bildschirms
+        # hat? Das Ganze geteilt durch die Anzahl Stufen gibt die Höhe pro Ebene.
         passende_hoehe = baum_breite * platz_hoehe / platz_breite / stufen
-        # Den grösseren Wert nehmen: kleine Bäume behalten ihren normalen Abstand.
+        # Nur vergrössern, nie verkleinern: Kleine Bäume behalten ihren Abstand.
         ebenen_hoehe = max(ebenen_hoehe, passende_hoehe)
 
-    # Leert die Listen für den neuen Baum.
+    # Jetzt alle Punkte berechnen. Wir fangen mit leeren Listen an.
     knoten_liste, ebenen_start = [], []
-    # Zählt mit, an welcher Stelle im Array die nächste Ebene beginnt.
     aktueller_start = 0
-    # Berechnet die Mitte des Baumes (damit er zentriert ist).
+    # Die waagrechte Mitte des Baumes. Alle Ebenen werden um diese Mitte zentriert.
     start_x = (optionen ** stufen - 1) * blatt_abstand / 2
 
-    # Schleife für jede Ebene (von 0 bis zur Anzahl der Stufen).
+    # Ebene für Ebene von oben (0) nach unten (stufen).
     for ebene in range(stufen + 1):
-        # Speichert den Start-Index für diese Ebene.
+        # Merken, an welcher Stelle der Liste diese Ebene beginnt.
         ebenen_start.append(aktueller_start)
-        # Berechnet, wie viele Knoten es auf dieser Ebene gibt.
+        # Auf Ebene e gibt es optionen^e Punkte (1, dann 2, dann 4, dann 8 ...).
         anzahl = optionen ** ebene
-        # Berechnet den Abstand zwischen den Knoten auf dieser Ebene.
+        # Abstand zwischen zwei Punkten dieser Ebene: Gesamtbreite geteilt
+        # durch die Anzahl Lücken. Ein einzelner Punkt hat keinen Abstand.
         abstand = (optionen**stufen - 1) * blatt_abstand / (anzahl - 1) if anzahl > 1 else 0
 
-        # Schleife für jeden einzelnen Knoten auf dieser Ebene.
         for i in range(anzahl):
-            # Berechnet die X-Position des Knotens.
+            # Von der Mitte aus nach links bis zum ersten Punkt gehen,
+            # dann i-mal den Abstand nach rechts. Ein einzelner Punkt steht in der Mitte.
             x_pos = start_x - abstand * (anzahl - 1) / 2 + i * abstand if anzahl > 1 else start_x
-            # Fügt den Knoten der Liste hinzu (als Dictionary mit allen Infos).
             knoten_liste.append({"ebene": ebene, "index": i, "x": x_pos, "y": ebene * ebenen_hoehe})
-        # Erhöht den Start-Index für die nächste Ebene.
+        # Die nächste Ebene beginnt direkt nach den Punkten dieser Ebene.
         aktueller_start += anzahl
-    # Passt den Baum am Ende automatisch ins Fenster ein.
+
+    # Zum Schluss den neuen Baum so zoomen, dass er genau ins Fenster passt.
     baum_einpassen()
 
-# Passt den Baum ins Fenster ein (berechnet Zoom und Zentrierung).
+# Wählt zoom und verschiebung so, dass der ganze Baum ins Fenster passt
+# und in der Mitte steht. (Wird auch vom Button "Fit to Window" aufgerufen.)
 def baum_einpassen():
-    # Macht die globalen Variablen änderbar.
     global zoom, verschiebung_x, verschiebung_y
-    # Wenn keine Knoten da sind, machen wir nichts.
     if not knoten_liste:
         return
 
-    # Sammelt alle X-Koordinaten der Knoten in einer Liste.
+    # Wie breit und wie hoch ist der Baum? Dazu suchen wir den kleinsten und
+    # grössten x- und y-Wert aller Punkte. Plus etwas Platz für die Kreise.
     xs = [k["x"] for k in knoten_liste]
-    # Sammelt alle Y-Koordinaten der Knoten in einer Liste.
     ys = [k["y"] for k in knoten_liste]
-    # Berechnet die Breite des Baumes (mit etwas Rand).
     breite = max(xs) - min(xs) + knoten_radius * 4
-    # Berechnet die Höhe des Baumes (mit etwas Rand).
     hoehe = max(ys) - min(ys) + knoten_radius * 4
 
-    # Berechnet den optimalen Zoom-Faktor (mit min/max Begrenzung).
-    # Die Untergrenze MIN_ZOOM ist so klein, dass auch der grösste erlaubte Baum
-    # ganz hineinpasst (früher 0.01 – dann wurden grosse Bäume abgeschnitten).
+    # Zoom = verfügbarer Platz / Grösse des Baumes, einmal für die Breite und
+    # einmal für die Höhe. Der kleinere Wert gewinnt, sonst wäre der Baum in
+    # einer Richtung zu gross. Kleine Bäume werden höchstens auf 1.2 vergrössert.
     zoom = max(MIN_ZOOM, min((py5.width - 2 * RAND) / breite, (py5.height - PANEL_HOEHE - 2 * RAND) / hoehe, 1.2))
 
-    # Berechnet die horizontale Verschiebung, um den Baum zu zentrieren.
+    # Verschiebung so wählen, dass die Mitte des Baumes in der Mitte des
+    # Bildschirms landet (senkrecht: Mitte des Bereichs unter der Leiste).
     verschiebung_x = py5.width / 2 - ((min(xs) + max(xs)) / 2) * zoom
-    # Berechnet die vertikale Verschiebung, um den Baum zu zentrieren.
     verschiebung_y = (PANEL_HOEHE + (py5.height - PANEL_HOEHE) / 2) - ((min(ys) + max(ys)) / 2) * zoom
 
-# --- 5. HOVER (Pfad unter der Maus finden) ---
+# ------------------------------------------------------------------------------
+# 5. WELCHER PFAD LIEGT UNTER DER MAUS?
+# ------------------------------------------------------------------------------
 
-# Findet den Pfad (die Knoten-Indizes) unter der Maus.
+# Prüft, ob die Maus auf einem Blatt (Endpunkt) steht.
+# Wenn ja, gibt sie zwei Dinge zurück:
+#   - die Plätze in der knoten_liste aller Punkte auf dem Pfad (Start bis Blatt)
+#   - die Nummer des Blattes (für das Info-Kästchen)
+# Wenn nein, gibt sie None zurück ("nichts gefunden").
 def finde_pfad_unter_maus():
-    # Wenn kein Baum da ist, die Maus im Panel ist oder der Baum zu gross ist, abbrechen.
+    # Kein Baum, Maus in der Leiste oben oder Baum zu gross: nichts zu suchen.
     if not knoten_liste or ist_zu_gross or py5.mouse_y < PANEL_HOEHE:
         return None
 
-    # Rechnet die Mausposition in Weltkoordinaten um.
+    # Wo im Baum (Welt-Koordinaten) steht die Maus?
     welt_x, welt_y = zu_welt(py5.mouse_x, py5.mouse_y)
-    # Berechnet den Suchradius (wie nah die Maus am Knoten sein muss).
+    # Wie nah muss die Maus an einem Blatt sein? Etwas grösser als der Punkt,
+    # damit man ihn leichter trifft. (Quadriert, siehe Pythagoras weiter unten.)
     radius_quadrat = max(knoten_radius * 1.6, 5) ** 2
 
-    # Sucht nur in der Nähe der Maus (Performance-Optimierung).
+    # Damit es schnell geht, prüfen wir nicht alle Blätter, sondern nur die
+    # etwa 10 links und rechts der Maus. Weil die Blätter gleichmässig verteilt
+    # sind, ergibt x / blatt_abstand ungefähr die Nummer des Blattes unter der Maus.
     such_start = max(0, int(welt_x / blatt_abstand) - 10)
-    # Sucht nur in der Nähe der Maus (Performance-Optimierung).
     such_ende = min(aktuelle_optionen ** aktuelle_stufen, int(welt_x / blatt_abstand) + 10)
 
-    # Schleife durch die möglichen Blätter in der Nähe.
     for i in range(such_start, such_ende):
-        # Holt das Blatt aus der Knotenliste.
+        # Die Blätter sind die letzte Ebene der knoten_liste.
         blatt = knoten_liste[ebenen_start[-1] + i]
 
-        # Prüft, ob die Maus nah genug am Blatt ist (Satz des Pythagoras).
+        # Abstand Maus-Blatt mit Pythagoras: a² + b² <= r².
+        # (Wir vergleichen die Quadrate, so braucht es keine Wurzel.)
         if (blatt["x"] - welt_x)**2 + (blatt["y"] - welt_y)**2 <= radius_quadrat:
-            # Eine leere Liste für die Schritte.
+            # Pfad zurückrechnen (Idee 3 oben): Die Blattnummer wird im
+            # Zahlensystem zur Basis "optionen" geschrieben. Jede Ziffer ist
+            # eine Entscheidung. Beispiel 2 Optionen, Blatt 5:
+            #   5 % 2 = 1, 5 // 2 = 2
+            #   2 % 2 = 0, 2 // 2 = 1
+            #   1 % 2 = 1, 1 // 2 = 0
+            #   -> Ziffern 1, 0, 1 (von hinten nach vorne gesammelt)
             schritte = []
-            # Eine temporäre Variable für den Index.
             temp = blatt["index"]
-            # Rekonstruiert die Schritte (Basis-k Zerlegung).
             for _ in range(aktuelle_stufen):
-                # Fügt den aktuellen Schritt hinzu.
                 schritte.append(temp % aktuelle_optionen)
-                # Teilt den Index für den nächsten Schritt.
                 temp //= aktuelle_optionen
-            # Dreht die Reihenfolge um (von oben nach unten).
+            # Wir haben die letzte Entscheidung zuerst gesammelt, also umdrehen.
             schritte.reverse()
 
-            # Eine Liste für die Indizes der Knoten auf dem Pfad.
-            pfad_indizes = [0]
-            # Die Position des aktuellen Knotens.
+            # Mit den Entscheidungen von oben nach unten durch den Baum gehen
+            # und die Plätze aller besuchten Punkte merken.
+            # Kind-Position = Eltern-Position x optionen + Entscheidung
+            # (das ist die Umkehrung von "Eltern = Kind // optionen").
+            pfad_indizes = [0]   # Platz 0 = der Startpunkt
             position = 0
-            # Berechnet die Indizes der Knoten auf dem Pfad.
             for ebene, schritt in enumerate(schritte):
-                # Berechnet die Position des Kindes.
                 position = position * aktuelle_optionen + schritt
-                # Fügt den Index des Kindes zur Liste hinzu.
                 pfad_indizes.append(ebenen_start[ebene + 1] + position)
-            # Gibt die Pfad-Indizes und den Blatt-Index zurück.
             return pfad_indizes, blatt["index"]
-    # Wenn nichts gefunden wurde, gib None zurück.
     return None
 
-# --- 6. ZEICHNEN ---
+# ------------------------------------------------------------------------------
+# 6. FENSTER UND ZEICHNEN
+# ------------------------------------------------------------------------------
 
-# Wird ganz am Anfang aufgerufen, noch bevor das Fenster existiert.
-# py5 verlangt, dass Vollbild und Anti-Aliasing hier eingestellt werden.
+# Läuft einmal, bevor das Fenster aufgeht.
+# py5 verlangt, dass Vollbild und Kantenglättung hier eingestellt werden.
 def settings():
-    # Öffnet das Fenster automatisch im Vollbild (ganzer Bildschirm).
-    # Mit der Taste ESC wird das Programm beendet.
-    py5.full_screen()
-    # Aktiviert das Anti-Aliasing (glatte Kanten).
-    py5.smooth()
+    py5.full_screen()   # ganzer Bildschirm; mit ESC wird das Programm beendet
+    py5.smooth()        # Kantenglättung: Kreise und Linien sehen weicher aus
 
-# Wird einmal beim Start aufgerufen, sobald das Fenster offen ist.
+# Läuft einmal, sobald das Fenster offen ist: ersten Baum aufbauen.
+# (Erst jetzt kennt py5 die Grösse des Bildschirms, die baue_baum() braucht.)
 def setup():
-    # Baut den ersten Baum mit 3 Stufen und 2 Optionen.
     baue_baum(3, 2)
 
-# Wird 60-mal pro Sekunde aufgerufen (zeichnet alles neu).
+# Läuft ca. 60-mal pro Sekunde. Jedes Mal wird das ganze Bild neu gezeichnet:
+# Hintergrund, Linien, Punkte, Leiste und - falls nötig - das Info-Kästchen.
+# Die Reihenfolge ist wichtig: Was später gezeichnet wird, liegt oben drauf.
 def draw():
-    # Füllt den Hintergrund mit der Salbeigrün-Farbe.
+    # Alles Alte übermalen.
     py5.background(*FARBE_HINTERGRUND)
-    # Wenn der Baum zu gross ist, zeigen wir einen Text an.
+    # Ist der Baum zu gross, zeigen wir nur eine rote Meldung und die Leiste.
     if ist_zu_gross:
-        # Setzt die Textfarbe auf Rot.
         py5.fill(180, 60, 60)
-        # Setzt die Textgrösse auf 18.
         py5.text_size(18)
-        # Zentriert den Text.
         py5.text_align(py5.CENTER, py5.CENTER)
-        # Zeichnet die Fehlermeldung.
         py5.text("Baum zu gross!\nMaximal 100.000 Pfade.", py5.width/2, py5.height/2)
-        # Zeichnet das Panel.
         zeichne_panel()
-        # Bricht die Funktion ab.
         return
 
-    # Ruft die Funktion auf, um den Pfad unter der Maus zu finden.
+    # Steht die Maus auf einem Blatt? Wenn ja, die Punkte dieses Pfades als
+    # Menge (set) speichern - so geht "gehört Punkt X zum Pfad?" sehr schnell.
     hover_data = finde_pfad_unter_maus()
-    # Erstellt ein Set (Menge) mit den Pfad-Indizes, wenn es Hover-Daten gibt, sonst ein leeres Set.
     pfad_set = set(hover_data[0]) if hover_data else set()
 
-    # Zeichnet die Verbindungslinien.
+    # Zuerst die Linien, dann die Punkte (damit die Punkte über den Linien liegen),
+    # dann die Leiste oben (damit sie den Baum verdeckt, wenn man ihn hochschiebt).
     zeichne_linien(pfad_set, hover_data)
-    # Zeichnet die Knoten.
     zeichne_knoten(pfad_set)
-    # Zeichnet das Panel.
     zeichne_panel()
 
-    # Wenn es Hover-Daten gibt und nicht gerade gezogen wird, zeichne das Tooltip.
+    # Das Info-Kästchen kommt ganz zuletzt, damit es über allem liegt.
+    # Beim Verschieben blenden wir es aus, weil es sonst stört.
     if hover_data and not ziehe_gerade:
-        # Übergibt den Blatt-Index an die Tooltip-Funktion.
         zeichne_tooltip(hover_data[1])
 
-# Zeichnet die Verbindungslinien (Kanten) zwischen den Knoten.
+# Zeichnet alle Verbindungslinien. Jeder Punkt (ausser dem Start) hat genau
+# eine Linie nach oben zu seinem Elternpunkt. Darum gehen wir alle Kinder durch.
 def zeichne_linien(pfad_set, hover_data):
-    # Schaltet die Füllung aus.
     py5.no_fill()
-    # Schleife durch alle Ebenen (ausser der letzten).
     for ebene in range(aktuelle_stufen):
-        # Speichert den Start-Index der Eltern-Ebene.
+        # Wo beginnen die Eltern-Ebene und die Kinder-Ebene in der knoten_liste?
         start_eltern = ebenen_start[ebene]
-        # Speichert den Start-Index der Kinder-Ebene.
         start_kinder = ebenen_start[ebene + 1]
 
-        # Schleife durch alle Kinder auf der nächsten Ebene.
         for kind_index in range(aktuelle_optionen ** (ebene + 1)):
-            # Holt das Kind aus der Knotenliste.
             kind = knoten_liste[start_kinder + kind_index]
-            # Holt das Eltern-Element aus der Knotenliste.
+            # Der Elternpunkt von Kind Nr. i ist Nr. i // optionen (Idee 1 oben).
+            # Beispiel 2 Optionen: Kinder 0 und 1 -> Eltern 0, Kinder 2 und 3 -> Eltern 1.
             eltern = knoten_liste[start_eltern + kind_index // aktuelle_optionen]
 
-            # Rechnet die Kind-Position in Bildschirmkoordinaten um.
+            # Beide Enden der Linie auf den Bildschirm umrechnen.
             kx, ky = zu_bildschirm(kind["x"], kind["y"])
-            # Rechnet die Eltern-Position in Bildschirmkoordinaten um.
             ex, ey = zu_bildschirm(eltern["x"], eltern["y"])
 
-            # Culling: Wenn die Linie ausserhalb des Bildschirms ist, überspringen.
+            # Liegt die ganze Linie links oder rechts ausserhalb des Bildschirms,
+            # lassen wir sie weg. Das spart bei grossen Bäumen viel Rechenzeit.
             if (kx < -50 and ex < -50) or (kx > py5.width + 50 and ex > py5.width + 50):
                 continue
 
-            # Prüft, ob diese Linie zum hervorgehobenen Pfad gehört.
+            # Gehören beide Enden zum markierten Pfad, wird die Linie orange und dick.
             ist_highlight = hover_data is not None and (start_eltern + kind_index // aktuelle_optionen) in pfad_set and (start_kinder + kind_index) in pfad_set
-            # Setzt die Linienfarbe (Orange bei Highlight, sonst Grün).
             py5.stroke(*(FARBE_HIGHLIGHT if ist_highlight else FARBE_LINIE))
-            # Setzt die Liniendicke (dicker bei Highlight, skaliert mit dem Zoom).
+            # Die Dicke wächst mit dem Zoom, ist aber immer mindestens 0.5 Pixel.
             py5.stroke_weight(max(0.5, (3.5 if ist_highlight else 1.0) * zoom))
-            # Zeichnet die Linie.
             py5.line(ex, ey, kx, ky)
 
-# Zeichnet die Knoten (Punkte) des Baumes.
+# Zeichnet alle Punkte des Baumes.
 def zeichne_knoten(pfad_set):
-    # Schleife durch alle Knoten.
+    # enumerate liefert zu jedem Punkt auch seinen Platz i in der Liste.
     for i, knoten in enumerate(knoten_liste):
-        # Rechnet die Knoten-Position in Bildschirmkoordinaten um.
         x, y = zu_bildschirm(knoten["x"], knoten["y"])
-        # Culling: Überspringen, wenn ausserhalb des Bildschirms.
+        # Nur zeichnen, was auf dem Bildschirm (oder knapp daneben) liegt.
         if -50 < x < py5.width + 50 and PANEL_HOEHE - 50 < y < py5.height + 50:
-            # Ruft die Hilfsfunktion zum Zeichnen des Kreises auf.
+            # Mindestens 1.5 Pixel Radius, damit auch bei starkem Herauszoomen
+            # jeder Punkt noch sichtbar bleibt.
             zeichne_kreis(x, y, max(knoten_radius * zoom, 1.5), knoten_farbe(knoten), i in pfad_set)
 
-# --- 7. UI (Panel & Tooltip) ---
+# ------------------------------------------------------------------------------
+# 7. LEISTE OBEN UND INFO-KÄSTCHEN
+# ------------------------------------------------------------------------------
 
-# Zeichnet das obere Menü-Panel mit Eingabefeldern und Button.
+# Zeichnet die Leiste oben: zwei Eingabefelder, den Button und die Anzahl Pfade.
 def zeichne_panel():
-    # Schaltet die Linienzeichnung aus.
+    # Hintergrund der Leiste mit einer feinen Trennlinie darunter.
     py5.no_stroke()
-    # Setzt die Füllfarbe auf die Panel-Farbe.
     py5.fill(*FARBE_PANEL)
-    # Zeichnet das Panel-Rechteck.
     py5.rect(0, 0, py5.width, PANEL_HOEHE)
-    # Setzt die Linienfarbe auf Grün.
     py5.stroke(*FARBE_LINIE)
-    # Setzt die Liniendicke auf 1.
     py5.stroke_weight(1)
-    # Zeichnet eine Trennlinie unter dem Panel.
     py5.line(0, PANEL_HOEHE, py5.width, PANEL_HOEHE)
 
-    # Schleife durch beide Eingabefelder.
+    # Beide Eingabefelder werden gleich gezeichnet, darum eine Schleife.
     for feld in [feld_stufen, feld_optionen]:
-        # Schaltet die Linienzeichnung aus.
+        # Beschriftung links, z.B. "Stufen (1-10):"
         py5.no_stroke()
-        # Setzt die Textfarbe.
         py5.fill(*FARBE_TEXT)
-        # Setzt die Textgrösse.
         py5.text_size(13)
-        # Richtet den Text links aus.
         py5.text_align(py5.LEFT, py5.CENTER)
-        # Zeichnet das Label des Feldes.
         py5.text(feld["label"], feld["x"], feld["y"] + 14)
-        # Berechnet die X-Position der Box.
+        # Weisses Kästchen rechts daneben. Ein angeklicktes (aktives) Feld
+        # bekommt einen dunkleren, dickeren Rand, damit man es erkennt.
         box_x = feld["x"] + 130
-        # Setzt die Randfarbe (dunkel bei aktiv, sonst grün).
         py5.stroke(*(FARBE_TEXT if feld["aktiv"] else FARBE_LINIE))
-        # Setzt die Liniendicke (dicker bei aktiv).
         py5.stroke_weight(2 if feld["aktiv"] else 1)
-        # Setzt die Füllfarbe auf Weiss.
         py5.fill(245)
-        # Zeichnet die Box.
-        py5.rect(box_x, feld["y"], 40, 28, 6)
-        # Schaltet die Linienzeichnung aus.
+        py5.rect(box_x, feld["y"], 40, 28, 6)   # die 6 rundet die Ecken ab
+        # Der eingetippte Wert im Kästchen.
         py5.no_stroke()
-        # Setzt die Textfarbe.
         py5.fill(*FARBE_TEXT)
-        # Zeichnet den Text (den Wert) in die Box.
         py5.text(feld["text"], box_x + 8, feld["y"] + 14)
 
-    # Button-Position und -Grösse definieren.
+    # Button "Fit to Window". Liegt die Maus darauf, wird er etwas dunkler.
     button_x, button_y, button_breite, button_hoehe = 420, 20, 130, 30
-    # Prüft, ob die Maus über dem Button ist.
     maus_drauf = button_x < py5.mouse_x < button_x + button_breite and button_y < py5.mouse_y < button_y + button_hoehe
-    # Setzt die Button-Farbe (dunkler bei Hover).
     py5.fill(*(130, 160, 140) if maus_drauf else (150, 180, 160))
-    # Zeichnet den Button.
     py5.rect(button_x, button_y, button_breite, button_hoehe, 6)
-    # Setzt die Textfarbe auf Weiss.
     py5.fill(255)
-    # Setzt die Textgrösse.
     py5.text_size(13)
-    # Zentriert den Text.
     py5.text_align(py5.CENTER, py5.CENTER)
-    # Zeichnet den Button-Text.
     py5.text("Fit to Window", button_x + button_breite/2, button_y + button_hoehe/2)
 
-    # Setzt die Textfarbe für den Info-Text.
+    # Anzahl Pfade unter dem Button anzeigen.
     py5.fill(*FARBE_TEXT)
-    # Richtet den Text links aus.
     py5.text_align(py5.LEFT, py5.CENTER)
-    # Berechnet die Anzahl der Pfade (oder "Zu gross").
     anzahl = aktuelle_optionen ** aktuelle_stufen if not ist_zu_gross else "Zu gross"
-    # Zeichnet den Info-Text.
     py5.text("Pfade: " + str(anzahl), 420, PANEL_HOEHE / 2 + 18)
 
-# Zeichnet das Tooltip (Infokasten) beim Hovern.
+# Zeichnet das Info-Kästchen neben der Maus, wenn sie auf einem Blatt steht.
+# Es zeigt: den Pfad (z.B. O2 → O1 → O2), farbige Punkte dazu und den Rechenweg.
 def zeichne_tooltip(blatt_index):
-    # Berechnet die Wahrscheinlichkeit für diesen Pfad.
+    # 1. Pfadregel: Wahrscheinlichkeiten entlang des Pfades multiplizieren.
+    # Hier sind alle Optionen gleich wahrscheinlich (je 1/optionen), darum ist
+    # das Produkt einfach (1/optionen) hoch stufen.
+    # Beispiel 2 Optionen, 3 Stufen: 0.5 × 0.5 × 0.5 = 0.125 = 12.5 %
     wahrscheinlichkeit = (1.0 / aktuelle_optionen) ** aktuelle_stufen
-    # Erstellt den Text für den Lösungsweg.
     rechenweg = " × ".join([str(round(1.0 / aktuelle_optionen, 2))] * aktuelle_stufen) + f" = {wahrscheinlichkeit:.4f} = {wahrscheinlichkeit*100:.2f} %"
 
-    # Eine leere Liste für die Schritte.
+    # Die Entscheidungen des Pfades aus der Blattnummer zurückrechnen -
+    # genau gleich wie in finde_pfad_unter_maus() (Zahlensystem zur Basis optionen).
     schritte = []
-    # Eine temporäre Variable für den Index.
     temp = blatt_index
-    # Rekonstruiert die Schritte (Basis-k Zerlegung).
     for _ in range(aktuelle_stufen):
-        # Fügt den aktuellen Schritt hinzu.
         schritte.append(temp % aktuelle_optionen)
-        # Teilt den Index für den nächsten Schritt.
         temp //= aktuelle_optionen
-    # Dreht die Reihenfolge um.
     schritte.reverse()
 
-    # Erstellt den Pfad-Namen (z.B. O2 -> O1 -> O2).
+    # Daraus den Text machen. Die Optionen heissen O1, O2, ... (Zählung ab 1).
     namen = " → ".join(["O" + str(s + 1) for s in schritte])
 
-    # Berechnet die Breite der Box.
+    # Das Kästchen ist so breit wie die längste Zeile plus etwas Rand.
     breite = max(py5.text_width(namen), py5.text_width(rechenweg), aktuelle_stufen * 20) + 40
-    # Berechnet die X-Position der Box (immer in der Nähe der Maus).
+    # Rechts neben der Maus - aber nie über den rechten Bildschirmrand hinaus
+    # und nie in die Leiste oben hinein.
     x = min(py5.mouse_x + 18, py5.width - breite - 10)
-    # Berechnet die Y-Position der Box (immer in der Nähe der Maus).
     y = max(py5.mouse_y - 100, PANEL_HOEHE + 10)
 
-    # Zeichnet den weissen Hintergrund der Box.
+    # Weisses Rechteck mit abgerundeten Ecken und orangem Rand.
     py5.no_stroke()
-    # Setzt die Füllfarbe auf Weiss (mit leichter Transparenz).
-    py5.fill(255, 255, 255, 245)
-    # Zeichnet das Rechteck.
+    py5.fill(255, 255, 255, 245)   # die 4. Zahl (245) macht es leicht durchsichtig
     py5.rect(x, y, breite, 90, 8)
-    # Schaltet die Füllung aus.
     py5.no_fill()
-    # Setzt die Randfarbe auf Orange.
     py5.stroke(*FARBE_HIGHLIGHT)
-    # Setzt die Liniendicke.
     py5.stroke_weight(2)
-    # Zeichnet den Rand der Box.
     py5.rect(x, y, breite, 90, 8)
 
-    # Schaltet die Linienzeichnung aus.
+    # Zeile 1: der Pfad als Text.
     py5.no_stroke()
-    # Setzt die Textfarbe.
     py5.fill(*FARBE_TEXT)
-    # Richtet den Text oben links aus.
     py5.text_align(py5.LEFT, py5.TOP)
-    # Zeichnet den Pfad-Namen.
     py5.text("Pfad: " + namen, x + 12, y + 10)
 
-    # Schleife für die farbigen Kreise.
+    # Zeile 2: für jede Stufe ein kleiner Punkt in der Farbe der gewählten Option.
     for i, options_index in enumerate(schritte):
-        # Setzt die Farbe auf die passende Options-Farbe.
         py5.fill(*FARBEN_OPTIONEN[options_index])
-        # Zeichnet den Kreis.
         py5.circle(x + 18 + i * 20, y + 41, 12)
 
-    # Setzt die Textfarbe.
+    # Zeile 3: der Rechenweg.
     py5.fill(*FARBE_TEXT)
-    # Zeichnet den Lösungsweg.
     py5.text(rechenweg, x + 12, y + 55)
 
-# --- 8. INTERAKTION ---
+# ------------------------------------------------------------------------------
+# 8. MAUS UND TASTATUR
+#    Diese Funktionen ruft py5 automatisch auf, wenn etwas passiert.
+# ------------------------------------------------------------------------------
 
-# Wird aufgerufen, wenn eine Maustaste gedrückt wird.
+# Eine Maustaste wurde gedrückt.
 def mouse_pressed():
-    # Macht die globalen Variablen änderbar.
     global ziehe_gerade, letzte_maus_x, letzte_maus_y
 
-    # Prüft, ob der "Fit to Window"-Button geklickt wurde.
+    # Klick auf den Button "Fit to Window"? (gleiche Masse wie in zeichne_panel)
     if 420 < py5.mouse_x < 550 and 20 < py5.mouse_y < 50:
-        # Passt den Baum ins Fenster ein.
         baum_einpassen()
-        # Bricht die Funktion ab.
         return
 
-    # Schleife durch beide Eingabefelder.
+    # Ein Eingabefeld wird aktiv, wenn man hineinklickt, und inaktiv,
+    # wenn man irgendwo anders hinklickt.
     for feld in [feld_stufen, feld_optionen]:
-        # Prüft, ob in das Feld geklickt wurde.
         feld["aktiv"] = feld["x"] + 130 < py5.mouse_x < feld["x"] + 170 and feld["y"] < py5.mouse_y < feld["y"] + 28
 
-    # Prüft, ob die rechte Maustaste (39) gedrückt wurde.
+    # Rechte Maustaste (py5 nennt sie 39): Verschieben beginnt.
+    # Wir merken uns, wo die Maus gerade ist.
     if py5.mouse_button == 39:
-        # Setzt das Zieh-Flag.
         ziehe_gerade = True
-        # Speichert die aktuelle Mausposition.
         letzte_maus_x, letzte_maus_y = py5.mouse_x, py5.mouse_y
 
-# Wird aufgerufen, wenn eine Maustaste losgelassen wird.
+# Eine Maustaste wurde losgelassen: Verschieben ist fertig.
 def mouse_released():
-    # Macht die globale Variable änderbar.
     global ziehe_gerade
-    # Wenn die rechte Maustaste losgelassen wurde.
     if py5.mouse_button == 39:
-        # Beendet das Ziehen.
         ziehe_gerade = False
 
-# Wird aufgerufen, wenn die Maus gezogen wird.
+# Die Maus wird mit gedrückter Taste bewegt.
+# Der Baum bewegt sich genau so weit, wie sich die Maus seit dem letzten Bild
+# bewegt hat. Dafür muss nur die Verschiebung geändert werden (Idee 2 oben).
 def mouse_dragged():
-    # Macht die globalen Variablen änderbar.
     global verschiebung_x, verschiebung_y, letzte_maus_x, letzte_maus_y
-    # Wenn gerade gezogen wird.
     if ziehe_gerade:
-        # Verschiebt die Kamera horizontal.
         verschiebung_x += py5.mouse_x - letzte_maus_x
-        # Verschiebt die Kamera vertikal.
         verschiebung_y += py5.mouse_y - letzte_maus_y
-        # Aktualisiert die letzte Mausposition.
         letzte_maus_x, letzte_maus_y = py5.mouse_x, py5.mouse_y
 
-# Wird aufgerufen, wenn eine Taste gedrückt wird.
+# Eine Taste wurde gedrückt. Sie gilt nur für das gerade aktive Eingabefeld.
 def key_pressed():
-    # Schleife durch beide Eingabefelder.
     for feld in [feld_stufen, feld_optionen]:
-        # Wenn das Feld aktiv ist.
         if feld["aktiv"]:
-            # Wenn die Backspace-Taste gedrückt wurde.
+            # Rücktaste: letztes Zeichen löschen.
             if py5.key == py5.BACKSPACE:
-                # Löscht das letzte Zeichen.
                 feld["text"] = feld["text"][:-1]
-            # Wenn die Enter-Taste gedrückt wurde.
+            # Enter: Eingabe fertig. Stehen in beiden Feldern Zahlen,
+            # wird der Baum mit den neuen Werten neu aufgebaut.
             elif py5.key in (py5.ENTER, py5.RETURN):
-                # Deaktiviert das Feld.
                 feld["aktiv"] = False
-                # Prüft, ob beide Felder gültige Zahlen enthalten.
                 if feld_stufen["text"].isdigit() and feld_optionen["text"].isdigit():
-                    # Baut den Baum mit den neuen Werten.
                     baue_baum(int(feld_stufen["text"]), int(feld_optionen["text"]))
-            # Wenn eine Zifferntaste gedrückt wurde (max. 3 Zeichen).
+            # Ziffern 0-9 werden angehängt, höchstens 3 Stellen.
+            # Andere Tasten (Buchstaben usw.) werden ignoriert.
             elif 32 <= py5.key_code <= 126 and len(feld["text"]) < 3 and chr(py5.key_code).isdigit():
-                # Fügt die Ziffer hinzu.
                 feld["text"] += chr(py5.key_code)
 
-# Wird aufgerufen, wenn das Mausrad gedreht wird.
+# Das Mausrad wurde gedreht: zoomen, und zwar um die Stelle unter der Maus.
+# Der Punkt im Baum, auf den die Maus zeigt, soll dabei stehen bleiben -
+# so wie man es von Karten-Apps kennt.
 def mouse_wheel(event):
-    # Macht die globalen Variablen änderbar.
     global zoom, verschiebung_x, verschiebung_y
-    # Liest die Anzahl der Rasterungen (mit dem Walrus-Operator).
+    # get_count() sagt, in welche Richtung gedreht wurde (+ oder -).
+    # Bei 0 ist nichts passiert. (":=" speichert den Wert und prüft ihn zugleich.)
     if (count := event.get_count()) == 0:
         return
 
-    # Rechnet die Mausposition in Weltkoordinaten um – WICHTIG: noch mit dem
-    # alten Zoom, damit wir wissen, welcher Punkt im Baum unter der Maus liegt.
+    # Schritt 1: Merken, auf welche Stelle im Baum die Maus zeigt.
+    # WICHTIG: Das muss VOR dem Ändern des Zooms passieren, weil die Umrechnung
+    # vom Zoom abhängt. (Genau das war früher falsch.)
     welt_x, welt_y = zu_welt(py5.mouse_x, py5.mouse_y)
-    # Berechnet den neuen Zoom-Faktor und begrenzt ihn.
+    # Schritt 2: Zoom pro Raste um 5 % ändern, aber innerhalb der Grenzen bleiben.
     zoom = max(MIN_ZOOM, min(MAX_ZOOM, zoom * (1.05 ** (1 if count > 0 else -1))))
-    # Passt die Verschiebung an, damit der Zoom um die Maus herum passiert.
+    # Schritt 3: Verschiebung so setzen, dass dieselbe Stelle im Baum wieder
+    # genau unter der Maus liegt. (Formel von zu_bildschirm() nach
+    # verschiebung aufgelöst: verschiebung = bildschirm - welt * zoom)
     verschiebung_x, verschiebung_y = py5.mouse_x - welt_x * zoom, py5.mouse_y - welt_y * zoom
 
-# Wird aufgerufen, wenn das Fenster in der Grösse verändert wird.
+# Das Fenster hat eine neue Grösse bekommen: Baum neu einpassen.
 def window_resized():
-    # Passt den Baum an die neue Fenstergrösse an.
     baum_einpassen()
 
-# Startet das Programm.
+# Startet das Programm. Ab hier ruft py5 settings(), setup() und draw() auf.
 py5.run_sketch()
