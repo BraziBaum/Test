@@ -544,6 +544,14 @@ def zeichne_tooltip(blatt_index):
 #    Diese Funktionen ruft py5 automatisch auf, wenn etwas passiert.
 # ------------------------------------------------------------------------------
 
+# Schreibt in ein Eingabefeld wieder die Zahl, mit der der Baum gerade
+# gezeichnet ist: ins Feld "Stufen" aktuelle_stufen, sonst aktuelle_optionen.
+def feld_zuruecksetzen(feld):
+    if feld is feld_stufen:
+        feld["text"] = str(aktuelle_stufen)
+    else:
+        feld["text"] = str(aktuelle_optionen)
+
 # Eine Maustaste wurde gedrückt.
 def mouse_pressed():
     global ziehe_gerade, letzte_maus_x, letzte_maus_y
@@ -556,7 +564,17 @@ def mouse_pressed():
     # Ein Eingabefeld wird aktiv, wenn man hineinklickt, und inaktiv,
     # wenn man irgendwo anders hinklickt.
     for feld in [feld_stufen, feld_optionen]:
+        # Merken, ob das Feld schon vor diesem Klick aktiv war.
+        war_aktiv = feld["aktiv"]
         feld["aktiv"] = feld["x"] + 130 < py5.mouse_x < feld["x"] + 170 and feld["y"] < py5.mouse_y < feld["y"] + 28
+        # Neu angeklickt: Die alte Zahl wird sofort gelöscht, damit man
+        # direkt eine neue eintippen kann (ohne zuerst Rücktaste zu drücken).
+        if feld["aktiv"] and not war_aktiv:
+            feld["text"] = ""
+        # Weggeklickt, ohne etwas einzugeben: Das Feld soll nicht leer bleiben,
+        # darum kommt wieder die Zahl hinein, mit der der Baum gerade gezeichnet ist.
+        elif not feld["aktiv"] and war_aktiv and feld["text"] == "":
+            feld_zuruecksetzen(feld)
 
     # Rechte Maustaste (py5 nennt sie 39): Verschieben beginnt.
     # Wir merken uns, wo die Maus gerade ist.
@@ -593,6 +611,13 @@ def key_pressed():
                 feld["aktiv"] = False
                 if feld_stufen["text"].isdigit() and feld_optionen["text"].isdigit():
                     baue_baum(int(feld_stufen["text"]), int(feld_optionen["text"]))
+                # Danach zeigen beide Felder die Werte, mit denen der Baum
+                # wirklich gezeichnet ist. Das hilft in zwei Fällen:
+                #   - Enter ohne Eingabe: Die alte Zahl erscheint wieder.
+                #   - Zu grosse Zahl, z.B. 15 Stufen: baue_baum() nimmt 10,
+                #     und im Feld steht dann auch 10 statt 15.
+                feld_zuruecksetzen(feld_stufen)
+                feld_zuruecksetzen(feld_optionen)
             # Ziffern 0-9 werden angehängt, höchstens 3 Stellen.
             # Andere Tasten (Buchstaben usw.) werden ignoriert.
             elif 32 <= py5.key_code <= 126 and len(feld["text"]) < 3 and chr(py5.key_code).isdigit():
