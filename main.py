@@ -64,6 +64,13 @@ blatt_abstand = 110.0
 
 # Die Höhe des oberen Menü-Panels in Pixeln.
 PANEL_HOEHE = 90
+# Rand in Pixeln, der beim Einpassen rund um den Baum frei bleibt.
+RAND = 20
+# Kleinster erlaubter Zoom. Muss sehr klein sein, damit auch riesige Bäume
+# (z.B. 3 Optionen x 10 Stufen = 59'049 Pfade) ganz ins Fenster passen.
+MIN_ZOOM = 0.0001
+# Grösster erlaubter Zoom beim Hineinzoomen mit dem Mausrad.
+MAX_ZOOM = 8.0
 
 # Ein Wahrheitswert (Boolean), der angibt, ob gerade mit der rechten Maustaste gezogen wird.
 ziehe_gerade = False
@@ -165,6 +172,21 @@ def baue_baum(stufen, optionen):
         # Kleiner Baum: normale Grössen.
         knoten_radius, ebenen_hoehe, blatt_abstand = 18.0, 150.0, 110.0
 
+    # Passt den Abstand zwischen den Ebenen an die Form des Bildschirms an.
+    # Ohne das wäre ein Baum mit vielen Pfaden sehr breit, aber flach, und
+    # würde nach dem Einpassen nur einen schmalen Streifen des Bildschirms füllen.
+    # Breite des Baumes in der Welt (von ganz links bis ganz rechts).
+    baum_breite = (optionen ** stufen - 1) * blatt_abstand
+    # Verfügbare Fläche auf dem Bildschirm (ohne Panel und Rand).
+    platz_breite = py5.width - 2 * RAND
+    platz_hoehe = py5.height - PANEL_HOEHE - 2 * RAND
+    # Nur sinnvoll, wenn der Baum eine Breite hat (also mehr als ein Pfad).
+    if baum_breite > 0 and platz_breite > 0:
+        # Ebenenhöhe, bei der der Baum genau die Form des Bildschirms hat.
+        passende_hoehe = baum_breite * platz_hoehe / platz_breite / stufen
+        # Den grösseren Wert nehmen: kleine Bäume behalten ihren normalen Abstand.
+        ebenen_hoehe = max(ebenen_hoehe, passende_hoehe)
+
     # Leert die Listen für den neuen Baum.
     knoten_liste, ebenen_start = [], []
     # Zählt mit, an welcher Stelle im Array die nächste Ebene beginnt.
@@ -210,7 +232,9 @@ def baum_einpassen():
     hoehe = max(ys) - min(ys) + knoten_radius * 4
 
     # Berechnet den optimalen Zoom-Faktor (mit min/max Begrenzung).
-    zoom = max(0.01, min((py5.width - 40) / breite, (py5.height - PANEL_HOEHE - 40) / hoehe, 1.2))
+    # Die Untergrenze MIN_ZOOM ist so klein, dass auch der grösste erlaubte Baum
+    # ganz hineinpasst (früher 0.01 – dann wurden grosse Bäume abgeschnitten).
+    zoom = max(MIN_ZOOM, min((py5.width - 2 * RAND) / breite, (py5.height - PANEL_HOEHE - 2 * RAND) / hoehe, 1.2))
 
     # Berechnet die horizontale Verschiebung, um den Baum zu zentrieren.
     verschiebung_x = py5.width / 2 - ((min(xs) + max(xs)) / 2) * zoom
@@ -272,12 +296,17 @@ def finde_pfad_unter_maus():
 
 # --- 6. ZEICHNEN ---
 
-# Wird einmal beim Start aufgerufen (Fenster erstellen, Baum bauen).
-def setup():
-    # Setzt die Fenstergrösse auf 1000x780 Pixel.
-    py5.size(1000, 780)
+# Wird ganz am Anfang aufgerufen, noch bevor das Fenster existiert.
+# py5 verlangt, dass Vollbild und Anti-Aliasing hier eingestellt werden.
+def settings():
+    # Öffnet das Fenster automatisch im Vollbild (ganzer Bildschirm).
+    # Mit der Taste ESC wird das Programm beendet.
+    py5.full_screen()
     # Aktiviert das Anti-Aliasing (glatte Kanten).
     py5.smooth()
+
+# Wird einmal beim Start aufgerufen, sobald das Fenster offen ist.
+def setup():
     # Baut den ersten Baum mit 3 Stufen und 2 Optionen.
     baue_baum(3, 2)
 
@@ -585,7 +614,7 @@ def mouse_wheel(event):
     # alten Zoom, damit wir wissen, welcher Punkt im Baum unter der Maus liegt.
     welt_x, welt_y = zu_welt(py5.mouse_x, py5.mouse_y)
     # Berechnet den neuen Zoom-Faktor und begrenzt ihn.
-    zoom = max(0.01, min(8.0, zoom * (1.05 ** (1 if count > 0 else -1))))
+    zoom = max(MIN_ZOOM, min(MAX_ZOOM, zoom * (1.05 ** (1 if count > 0 else -1))))
     # Passt die Verschiebung an, damit der Zoom um die Maus herum passiert.
     verschiebung_x, verschiebung_y = py5.mouse_x - welt_x * zoom, py5.mouse_y - welt_y * zoom
 
