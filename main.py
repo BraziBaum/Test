@@ -59,10 +59,12 @@ import py5
 # Grenzen für die Eingabefelder.
 MAX_STUFEN = 10
 MAX_OPTIONEN = 5
-# Schutz vor zu grossen Bäumen: Ab mehr als 100'000 Pfaden wird nicht mehr
+# Schutz vor zu grossen Bäumen: Ab mehr als 25'000 Pfaden wird nicht mehr
 # gezeichnet, weil das Programm sonst sehr langsam würde.
+# Damit sind höchstens möglich: 3 Optionen x 9 Stufen = 19'683 Pfade,
+# 4 Optionen x 7 Stufen = 16'384 Pfade, 5 Optionen x 6 Stufen = 15'625 Pfade.
 # (Zum Vergleich: 5 Optionen und 10 Stufen wären 5^10 = 9'765'625 Pfade.)
-MAX_PFADE = 100000
+MAX_PFADE = 25000
 
 # Farben werden als (Rot, Grün, Blau) angegeben, jeder Wert von 0 bis 255.
 FARBE_HINTERGRUND = (222, 233, 221)   # helles Salbeigrün
@@ -116,7 +118,7 @@ blatt_abstand = 110.0   # waagrechter Abstand zwischen zwei Blättern (unterste 
 PANEL_HOEHE = 90        # Höhe der Leiste oben mit den Eingabefeldern
 RAND = 20               # freier Rand rund um den Baum beim Einpassen
 # Grenzen für den Zoom. MIN_ZOOM muss sehr klein sein, damit auch riesige Bäume
-# (z.B. 3 Optionen x 10 Stufen = 59'049 Pfade) ganz auf den Bildschirm passen.
+# (z.B. 3 Optionen x 9 Stufen = 19'683 Pfade) ganz auf den Bildschirm passen.
 MIN_ZOOM = 0.0001
 MAX_ZOOM = 8.0
 
@@ -368,7 +370,11 @@ def draw():
         py5.fill(180, 60, 60)
         py5.text_size(18)
         py5.text_align(py5.CENTER, py5.CENTER)
-        py5.text("Baum zu gross!\nMaximal 100.000 Pfade.", py5.width/2, py5.height/2)
+        # Die Zahl kommt direkt aus MAX_PFADE, damit Meldung und Grenze immer
+        # übereinstimmen. Das Komma als Tausendertrennung wird durch ' ersetzt
+        # (Schweizer Schreibweise): 25000 -> "25,000" -> "25'000".
+        max_text = f"{MAX_PFADE:,}".replace(",", "'")
+        py5.text("Baum zu gross!\nMaximal " + max_text + " Pfade.", py5.width/2, py5.height/2)
         zeichne_panel()
         return
 
