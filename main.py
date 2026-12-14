@@ -1,4 +1,19 @@
 # ==============================================================================
+# DEKLARATION DER KI-NUTZUNG
+# ==============================================================================
+#
+# +----------------------------------+--------------+-------------------------------------------------------+
+# | Arbeitsschritt                   | KI-System    | Beschreibung der Nutzung                              |
+# +----------------------------------+--------------+-------------------------------------------------------+
+# | Ideenfindung und Konzeption      | -            | -                                                     |
+# | Erstellung von Programmcode      | Co-Pilot     | Programmcode erstellen lassen                         |
+# | Korrekturen von Code-Bausteinen  | Claude       | Code überprüfen und korrigieren lassen                |
+# | Interpretation von Code          | Claude       | Einzelne Codeschnipsel aufdröseln und erklären lassen |
+# | Erstellung von Visualisierungen  | -            | -                                                     |
+# | Text- / Code-Formulierung        | Claude       | Code-Abschnitte mit Text erklären lassen              |
+# | Überarbeitung und Korrektur      | Claude       | Kontrolle, ob nichts Überflüssiges mehr steht         |
+# +----------------------------------+--------------+-------------------------------------------------------+
+#  ==============================================================================
 # BAUMDIAGRAMM-GENERATOR
 # ==============================================================================
 #
@@ -229,6 +244,10 @@ def baue_baum(stufen, optionen):
     if baum_breite > 0 and platz_breite > 0:
         # Dreisatz: Wie hoch muss der Baum sein, damit er die Form des Bildschirms
         # hat? Das Ganze geteilt durch die Anzahl Stufen gibt die Höhe pro Ebene.
+        #baum_hoehe     platz_hoehe
+        #──────────  =  ───────────
+        #baum_breite    platz_breite
+        #nach Baum_hoehe auflösen:
         passende_hoehe = baum_breite * platz_hoehe / platz_breite / stufen
         # Nur vergrössern, nie verkleinern: Kleine Bäume behalten ihren Abstand.
         ebenen_hoehe = max(ebenen_hoehe, passende_hoehe)
