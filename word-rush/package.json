@@ -1,0 +1,18 @@
+{
+  "name": "word-rush",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Übersetzungsspiel im Endless-Runner-Stil für eine ganze Klasse",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "ws": "^8.23.4"
+  }
+}

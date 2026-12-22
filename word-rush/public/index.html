@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<title>Word Rush</title>
+<meta name="claude:search" content="Word Rush ist ein 3D-Laufspiel zum Vokabellernen Englisch–Deutsch, ähnlich wie Subway Surfers. Man weicht auf drei Spuren Hindernissen aus, sammelt Münzen und läuft durch das Tor mit der richtigen Übersetzung. Mit Winterdorf, Grossstadt, Strand und Weltraum als Sujet, Ansicht für die Lehrperson und Rangliste.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12294d">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body data-screen="home">
+<canvas id="gl" aria-hidden="true"></canvas>
+
+<main id="home" class="screen">
+  <div class="hero">
+    <h1>Word Rush</h1>
+    <p class="lead">Lauf, spring und wähl das Tor mit der richtigen Übersetzung.</p>
+    <form id="joinForm" class="panel online">
+      <label for="code">Code</label>
+      <input id="code" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="12345" required>
+      <label for="nick">Spitzname</label>
+      <input id="nick" autocomplete="off" maxlength="14" placeholder="z. B. Schneefuchs" required>
+      <span class="lab" id="lookLab">Farbe</span>
+      <div id="looks" role="radiogroup" aria-labelledby="lookLab"></div>
+      <button class="big">Beitreten</button>
+    </form>
+    <p id="previewNote" class="panel offline">Vorschau ohne Server: Du kannst das Spiel testen und die Ansicht der Lehrperson mit 24 Testspielern ausprobieren. Mit Code beitreten geht erst, wenn das Spiel auf einem Server läuft.</p>
+    <p id="homeMsg" class="msg" role="alert"></p>
+    <div class="row"><button id="toHost" class="alt">Ich bin Lehrperson</button><button id="toSolo" class="alt">Allein üben</button></div>
+  </div>
+</main>
+
+<main id="solo" class="screen"><div class="panel wide"><h2>Allein üben</h2><div class="settings"></div>
+  <p class="how"><b>Pfeiltasten oder Wischen:</b> links und rechts wechseln, hoch springen, runter ducken.</p>
+  <div class="row"><button id="soloGo" class="big">Los</button><button class="alt back">Zurück</button></div></div></main>
+
+<main id="host" class="screen">
+  <section class="panel joinbox">
+    <div><h2>Beitreten</h2><p id="hostUrl"></p><div id="hostCode" aria-label="Beitrittscode"></div></div>
+    <div id="qr"></div>
+  </section>
+  <section class="panel people"><h2><span id="count">0</span> von 25 dabei</h2><ul id="players"></ul></section>
+  <section class="panel setbox"><h2>Runde einstellen</h2><div class="settings"></div>
+    <div class="startbar"><p id="hostMsg" class="msg" role="alert"></p><button id="startBtn" class="big">Runde starten</button></div></section>
+</main>
+
+<main id="board" class="screen">
+  <header class="panel bar"><h2 id="boardTitle">Live-Rangliste</h2>
+    <span class="key"><i class="w"></i>Wörter <i class="r"></i>Laufen</span>
+    <div class="row"><button id="pauseBtn">Pause</button><button id="endBtn" class="alt">Runde beenden</button></div></header>
+  <div id="rows" class="panel"></div>
+</main>
+
+<main id="hostResult" class="screen">
+  <section class="panel" id="podiumBox"><h2 id="winner"></h2><div id="podium"></div><div id="awards"></div></section>
+  <section class="panel" id="tableBox"><h2>Rangliste</h2><div class="scroll"><table id="table"></table></div></section>
+  <section class="panel" id="hardBox"><h2>Das war schwierig</h2><ul id="hard"></ul></section>
+  <div class="row foot"><button id="againBtn" class="big">Neue Runde</button><button id="hardBtn" class="alt">Schwierige Wörter wiederholen</button></div>
+</main>
+
+<main id="wait" class="screen"><div class="panel narrow"><div id="waitDot"></div><h2 id="waitTitle">Du bist dabei!</h2><p id="waitText"></p>
+  <p class="how"><b>Handy:</b> links und rechts wischen zum Wechseln, hoch zum Springen, runter zum Ducken.<br><b>Computer:</b> Pfeiltasten.</p><button class="alt leave">Verlassen</button></div></main>
+
+<main id="race" class="screen">
+  <header><div id="rank"></div><div id="pts"></div><div id="coins"></div></header>
+  <div id="prog"><i></i></div>
+  <section id="quiz" aria-live="polite"><p id="ask"></p><div id="opts"><button></button><button></button><button></button></div><div id="qbar"><i></i></div></section>
+  <p id="toast" role="status"></p>
+  <p id="lvl" role="status"></p>
+  <p id="big"></p>
+  <form id="write" class="panel" autocomplete="off"><p>Schreib auf Englisch:</p><h2 id="wAsk"></h2><p id="wHint"></p>
+    <input id="wIn" aria-label="Deine Antwort" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="40" enterkeyhint="done">
+    <div id="wbar"><i></i></div><div class="row"><button class="big">Prüfen</button><button type="button" id="wSkip" class="alt">Weiss ich nicht</button></div></form>
+</main>
+
+<main id="done" class="screen"><div class="panel narrow"><h2 id="doneTitle"></h2><div id="doneScore"></div><ol id="mini"></ol><div id="missBox"><h3>Diese Wörter nochmals anschauen</h3><ul id="miss"></ul></div><p id="stay">Bleib hier, die Lehrperson startet die nächste Runde.</p><div class="row" id="doneBtns"><button id="soloAgain">Nochmals</button><button class="alt leave">Zum Start</button></div></div></main>
+
+<button id="mute" aria-pressed="false">Ton ein</button>
+<p id="net" role="status">Verbindung unterbrochen. Neuer Versuch …</p>
+<div id="ask2" class="dlg" role="dialog" aria-modal="true" aria-labelledby="ask2T"><div class="panel narrow"><h2 id="ask2T"></h2><div class="row"><button id="ask2Y"></button><button id="ask2N" class="alt">Abbrechen</button></div></div></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

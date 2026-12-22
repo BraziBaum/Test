@@ -1,0 +1,11 @@
+# Für Render.com: startet das Lernspiel im Ordner word-rush
+services:
+  - type: web
+    name: word-rush
+    runtime: node
+    plan: free
+    region: frankfurt
+    rootDir: word-rush
+    buildCommand: npm ci --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /api/info
